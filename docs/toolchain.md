@@ -145,7 +145,7 @@ the daily run writes last. The worker serves nothing to the web. After a quiet s
 | Timer | When | What |
 |---|---|---|
 | Worker start | 02:00 America/Vancouver | EventBridge starts the worker |
-| NWP fetch | daily 09:20 UTC (02:20 MT) | archive every complete HRDPS / RDPS run not yet in `raw/` (96 h look-back) |
+| NWP fetch | daily 09:20 UTC (03:20 MT) | archive every complete HRDPS / RDPS run not yet in `raw/` (96 h look-back) |
 | Station fetch (Lambda) | 00:40, 06:40, 12:40, 18:40 UTC | store every station response unchanged |
 | **Daily run** | **03:00 America/Vancouver**, retry 05:00 | `daily_hex.py`: hex → grid → stations, publish main + area sites + dev, then serve |
 | Day end | after the daily run | status page of the raw archive and stations; e-mail if a run of the last 2 days is missing or incomplete; stop the worker |

@@ -62,7 +62,7 @@ See [§7](#7-weather-stations).
 
 ## 2. Download
 
-`ingest/nwp_fetch.py`, daily at 09:20 UTC (02:20 MT, systemd timer), 96 h look-back. The daily run fetches its own 06Z
+`ingest/nwp_fetch.py`, daily at 09:20 UTC (03:20 MT, systemd timer), 96 h look-back. The daily run fetches its own 06Z
 run and waits for it if needed.
 
 - **Source:** MSC Datamart, dated tree first (`https://dd.weather.gc.ca/{date}/WXO-DD`), then the "today" tree.
