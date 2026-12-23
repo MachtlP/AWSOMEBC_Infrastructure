@@ -1,6 +1,6 @@
 # I. Home
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 Technical documentation of the **snowpackbc** tool chain: AWSOME (Avalanche Warning Service Operational Model
 Environment) set up for four western Canadian operations, run daily in AWS and published on

@@ -1,6 +1,6 @@
 # V. xsnow
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 **xsnow** is AWSOME's xarray-based package for SNOWPACK output. It ships with the AWSOME install
 (`code/snow-cover/postprocessing/xsnow`) and turns the raw `snowpack.zarr` into one labelled dataset per node,
@@ -114,5 +114,7 @@ Files next to it in `/opt/awsome/<node>/`:
 | `locations.json` | id → band, region_id, region_name, elev, lon, lat |
 | `datetags.json` | weak-layer date tags per region × band |
 | `geojson/<stamp>.<F\|N\|E\|S\|W\|nan>.json` | dashboard features, 6-hourly, whole season |
+| `avapro/` | AvAPro output: `avaprob.zarr`, `members.parquet`, `manifest.json`, `state/` |
+| `problem_series.json` | avalanche problem timeline of the dashboard, last 7 days + forecast |
 | `snow-nowcast/` | `.sno` resume state |
 | `report.json` | atoolchain run report |

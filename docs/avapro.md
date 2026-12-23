@@ -1,6 +1,6 @@
 # VI. AvAPro
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 **AvAPro** (Avalanche Problem) derives avalanche problems (storm slab, wind slab, persistent, deep persistent,
 wet) from simulated snow profiles. It started as Ben Reuter's Matlab code for avalanche-problem climatologies, was
@@ -12,7 +12,7 @@ snowpackbc chain.
 |---|---|---|---|
 | v1 | `main` | `.pro` / `.smet`, one weak layer at a time, daily 06 h / 15 h | baseline |
 | v2 | `py-code/`, branch `hourly-find-aps` | `.pro` / `.smet` of point runs (AWS and HRDPS-at-station), flat + 8 aspects | reference, used for the ISSW 2026 validation |
-| v3 | `avapro_xs/`, branch `avapro-v3` | `xsnowpack.zarr` of any AWSOME node (hex, grid, station; 5 or 9 slopes; any Δt) | in development |
+| v3 | `avapro_xs/`, branch `avapro-v3` | `xsnowpack.zarr` of any AWSOME node (hex, grid, station; 5 or 9 slopes; any Δt) | runs daily on all 12 nodes since Dec 2026; experimental, not validated |
 
 More on v1/v2: [Documentation_ISSW → AvaPro v1 / v2](https://machtlp.github.io/Documentation_ISSW/).
 
@@ -94,18 +94,22 @@ sets from the `.ini`. Output: problems per location, slope and step, plus the da
 | A Layer metrics | `stage_a.py` | slab depth, density, E; τp, τg, σg; INI; PRO; candidates (stateless, vectorised) |
 | B Tracking | `stage_b.py`, `stage_b_metrics.py`, `stage_b_states.py` | detection, member registry, keep/drop, CoJ15 ageing, DAM since burial, WSAP timer, WAP state |
 | C Assignment | `stage_c.py` | trigger/natural per member, early PAP → NAP, OR over members, approach profile |
-| D Publish | `publish.py`, `manifest.py` | AM/PM, aspect sectors, region × band, zarr + parquet + dashboard key |
+| D Publish | `publish.py`, `manifest.py` | AM/PM, zarr + parquet + manifest (the output contract) |
+| Resume | `checkpoint.py`, `resume.py` | continue from yesterday's checkpoint, fall back to the full season |
+| Dashboard | `integrations/snowpackbc_dashboard` | reads only the output contract, writes the dashboard keys |
 
-### 2.3 Status (25 Nov 2026)
+### 2.3 Status (22 Dec 2026)
 
 | Phase | Status |
 |---|---|
 | Config, load, normalise, profile series, 12 node configs | done |
 | Stage A (layer metrics) | done |
 | Stage B1–B4 (metrics, v2 registry with exact v2 parity on 32 runs, deposition-date tracking, WSAP/WAP) | done |
-| Stage C (assignment) | next |
-| Bridge test SC7a (v3 `v2_compat` reproduces v2 AM/PM flags) | to do |
-| Stage D (publish), daily pipeline step | to do |
+| Stage C (assignment, early PAP → NAP, approach profile) | done |
+| Bridge test SC7a (v3 `v2_compat` reproduces v2 AM/PM flags) | done: matches v2 on the 4 station sites with float64 `.pro` heights, differs with the float32 heights of the stores (ties). Deep persistent slab had no events, so it is not tested. A parity check, not a validation |
+| Stage D (publish), daily pipeline step, resume | done; grid nodes included |
+| Natural / trigger rules | open: storm slab is almost always natural (open NAP limits), wind slab and wet snow have no natural rule |
+| Validation against InfoEx on the xsnow chain | to do |
 
 ### 2.4 Configuration
 
@@ -122,7 +126,7 @@ No overrides: a key set in both files is an error. Each run records the sha256 o
 | `europe` (skeleton, not calibrated) | same detectors, DAP → PAP | New Snow, Wind-Drifted Snow, Persistent Weak Layers, Wet Snow |
 
 `[behaviour]` switches cover every known v2 issue; the preset `v2_compat` reproduces v2, `v3_default` is the
-corrected behaviour. The base config runs `preset = v2_compat` until bridge test SC7a passes. Examples:
+corrected behaviour. The daily run uses `v3_default`. Examples:
 
 | Switch | v2_compat | v3_default |
 |---|---|---|
@@ -130,21 +134,30 @@ corrected behaviour. The base config runs `preset = v2_compat` until bridge test
 | `instab_mode` | `v2_daynight` | every step |
 | `hour_clock` | `utc` | `local` |
 | `rb15_slope_correction` | `double` (cos² on 38°) | `single` |
+| `rta_source` | `ssi` (v2 read SSI as RTA; threshold 0.7) | `rta` (threshold 0.8) |
+| `near_member_rule` | `v2_skip` (within 0.3 m) | `move_to_weaker` (same layer within 2 cm; one storm slab member per storm) |
 
 Time zones come from the pinned `tzdata` package (IANA 2026f), never from the system, so laptop and worker agree.
 
-### 2.5 Output (planned)
+### 2.5 Output
 
 | Output | Location |
 |---|---|
 | `avaprob.zarr` | `/opt/awsome/<node>/avapro/` (same `location × time × slope` coords as xsnow) |
 | `members.parquet` | one row per tracked layer per step |
-| `manifest.json` | config hashes, tzdata, `date_opera`, store path |
-| dashboard key | `snowpack.avalanche_problem` in every feature of `<node>/geojson/<stamp>.<aspect>.json`: `storm_slab`, `wind_slab`, `wet_snow`, `persistent`, `deep_persistent` |
+| `manifest.json` | config hashes, tzdata, `date_opera`, store path, resume or full run and why; written last |
+| `state/` | checkpoints for the next day's resume (newest 3) |
+| dashboard keys | in every feature of `<node>/geojson/<stamp>.<aspect>.json`: `snowpack.avalanche_problem` (main problem: `storm_slab`, `wind_slab`, `wet_snow`, `persistent`, `deep_persistent`), `avalanche_problems` (all, main first), `avalanche_problem_level` (`natural` / `trigger`, main problem only), `avalanche_problem_status` |
+| `problem_series.json` | timeline per location and aspect: problems and weak layers with depth, last 7 days + forecast (`pipeline/problem_series.py`) |
 
-The dashboard already has the **Avalanche Problem** filter as a placeholder (`dcfg_semi.add_problem_filter`). The
-daily step will run after `geojson_extras.py` and before `dcfg_semi.py`, inside the AWSOME Python, recomputing the
-full season every day.
+The daily step `pipeline/avapro_step.py` runs after `geojson_extras.py` and before `dcfg_semi.py`, inside the AWSOME
+Python, two nodes at a time. It resumes from yesterday's checkpoint and recomputes the last 24 h and the forecast; if
+that is not possible (no checkpoint, new code, store changed), it computes the full season and records why in the
+manifest. The four grid nodes took 21 min in the test of 22 Dec 2026 (56 min before). A failed node never stops the daily
+run: its points then show no problem.
+
+On [snowpackbc.com](https://snowpackbc.com) the **Avalanche Problem** panel shows natural and artificial bars, wedges on
+the map and the timeline. The area sites still have the older panel with one bar per problem.
 
 !!! warning "Experimental"
     Until the validation phase on the xsnow chain, every v3 output is labelled experimental. The v2 validation

@@ -1,6 +1,6 @@
 # IV. SNOWPACK
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 SNOWPACK (SLF) is run by AWSOME's `atoolchain` inside the `awsome` container, once per node and day. The recipe
 decides *what* is simulated (locations, slopes, sources, post-processing); the SNOWPACK ini comes from AWSOME's
@@ -33,6 +33,7 @@ snowpack:
 |---|---|
 | `flavor` / `flavor-pre` | ini templates `nwp.ini` (paths, slopes) on top of `nwp-pre.ini` (physics, output, filters) |
 | `resume: true` | every run continues from the saved `.sno` state (`<node>/snow-nowcast/`) |
+| `run.recompute_hours: 24` | since 16 Dec 2026: every step after SNOWPACK redoes only the last 24 h and the forecast, not the whole season |
 | `restart: false` | no cold start unless the state is missing |
 | `allow_partial: true` | a failing location does not fail the node |
 | `output_format: zarr` | SNOWPACK's ZarrIO plugin writes `snowpack.zarr` (needs the `feat/zarr-plugin-aw` build) |
@@ -185,7 +186,7 @@ generated ini on the worker (`whistler_hex`, daily run of 25 Nov 2026); `PLACEHO
 | `indices` | per-layer stability indices | `rc_flat, sk38, lwc, punstable, rta, sk38_ccl, sk38_ccl_rta` |
 | `pwl` | persistent weak layer flags | grain types `SH, DH, FCxr, FC`; FCxr/FC need Punstable ≥ 0.77 |
 | `datetags` | layers grouped by the precipitation event that buried them | `group_by: [region_id, band]` |
-| `simplified` | `simplified.zarr`: most critical layer per index, location, slope and time | `geojson: true` |
+| `simplified` | `simplified.zarr`: most critical layer per index, location, slope and time | `geojson: true`, `time.resolution: 3h` |
 | `dashboard` | `geojson/<stamp>.<aspect>.json` (6-hourly, whole season), `dcfg/operational.json` | `mode: gridded`, `display: geojson` |
 
 Post-processing code: [atoolchain](https://gitlab.com/avalanche-warning/snow-cover/model-chains/atoolchain),
@@ -196,7 +197,11 @@ Post-processing code: [atoolchain](https://gitlab.com/avalanche-warning/snow-cov
 
 ## 6. Run times (t3.large, 2 vCPU)
 
-Daily run of 25 Nov 2026 (`report.json` per node; whole season recomputed in the post-processing steps):
+Since 16 Dec 2026 only the last 24 h are recomputed. The run of that day, without AvAPro on the grid: hexagons 21 min,
+grid 97 min (Whistler 20, Rogers 11, Banff 23, MWHS 31), stations 7 min.
+
+For comparison, the daily run of 25 Nov 2026 (`report.json` per node; whole season recomputed in the post-processing
+steps):
 
 | Node | Total | SNOWPACK | xsnowpack | simplified |
 |---|---|---|---|---|
@@ -205,7 +210,7 @@ Daily run of 25 Nov 2026 (`report.json` per node; whole season recomputed in the
 | `banff_grid` | 34 min 23 s | 8 min 18 s | 7 min 3 s | 14 min 57 s |
 | `banff_stn` | 2 min 19 s | 8 s | 13 s | 1 min 47 s |
 
-`simplified` is the slowest step on every node. First cold season runs: `mwhs_hex` 2 min 24 s, `whistler_grid`
+There, `simplified` was the slowest step on every node. Now SNOWPACK and `xsnowpack` take most of the time on the grid. First cold season runs: `mwhs_hex` 2 min 24 s, `whistler_grid`
 58 min, other grids 31–45 min, station nodes 1.3–1.7 min.
 
 ## 7. Commands

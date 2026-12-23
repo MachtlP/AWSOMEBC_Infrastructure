@@ -1,6 +1,6 @@
 # VII. Observations & Assessments
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 The model chain runs on weather input only. Field observations and forecaster assessments come in on a separate,
 offline path: they are the reference the simulations and AvAPro are checked against. Two sources are used:
@@ -51,6 +51,7 @@ Python tools for downloading and analysing InfoEx data. Credentials come only fr
 | `inventory.py` | completeness checks: table inventory, fill rates, links, daily coverage |
 | `processing.py` | `daily_hazard`, `daily_summary`, `prepare_avcan` |
 | `plotting.py` | danger levels, problems overview, InfoEx vs Avalanche Canada |
+| `dashboard.py` | validation tables → JSON for the local InfoEx page (§2.1) |
 | `cli.py` | `infoex` command |
 
 ```bash
@@ -58,17 +59,34 @@ infoex check                                       # test the connection
 infoex operations Whistler                         # search the operation catalog
 infoex download --ops all --seasons 2024/25 2025/26
 infoex layers --ops banff_n --layers OpArea Zones  # GeoJSON
+infoex routes --ops blackcomb banff_n              # control-route geometry of avalanche records
+infoex dashboard --ops all --season 2025/26        # validation tables -> dashboard/data/
 infoex available                                   # operation x season on disk
 ```
 
 | Operation | InfoEx slug | Model operation |
 |---|---|---|
 | Banff National Park (north) | `banff_n` | Banff |
-| Whistler Blackcomb | `blackcomb` | Whistler |
+| Blackcomb | `blackcomb` | Whistler (part of it) |
 | Glacier National Park (north) | `glacier_n` | Rogers Pass |
 | Mike Wiegele Heliskiing | `mike_wieg` | MWHS |
 
-Seasons run 1 Nov – 30 May. Data from 2021/22 to 2025/26 is on disk.
+Whistler Mountain (`whistler_mtn`) and Whistler Heliskiing (`whistler_heli`) are separate InfoEx operations. They are
+registered in the package but not downloaded yet, so the Whistler truth covers Blackcomb only.
+
+Seasons run 1 Nov – 30 May. On disk:
+
+| Data | Seasons |
+|---|---|
+| Hazard assessments, avalanche problems | 2021/22 – 2025/26 |
+| WP2 validation tables (§4.1), all four operations | 2025/26 |
+| Avalanche Canada forecasts | 2025/26 |
+
+### 2.1 InfoEx page (local only)
+
+`dashboard/` is a static map page (MapLibre + d3) with danger levels, problems, weak layers and avalanche activity per
+operation, on the same basemap as the AWSOME dashboard. It runs on the analysis machine only and is not published,
+because it shows InfoEx data.
 
 ## 3. What we use from InfoEx
 
@@ -129,7 +147,9 @@ inventory.requirements_check(tables)
 | `layer_assessments`, `layers_daily` | weak-layer status per day, listed in an assessment, avalanches on the layer |
 | `layers_lookup` | one row per relevant weak layer (+ CSV for the manual match to model datetags) |
 | `avalanches` | record × band |
-| `aai_daily`, `obs_effort` | avalanche activity index, observation effort |
+| `aai_daily` | date × band × trigger class: avalanche activity index (AAI), number, largest size. Records without a band are kept as band `unknown` |
+| `aai_op_daily` | date: AAI summed over all bands, avalanche-day flags |
+| `obs_effort` | date: observation effort. A zero on a day that is not covered means unknown, not "no avalanches" |
 
 ### 4.2 Matching model and truth
 
@@ -149,9 +169,11 @@ As in the v2 point validation (ISSW 2026):
 
 ### 4.3 For the xsnow chain (next)
 
+AvAPro v3 runs every day on all 12 nodes since December 2026 ([AvAPro](avapro.md)), so the model side exists. The
+comparison with InfoEx is still to do, and until then its output is labelled experimental. To settle:
+
 - The v2 validation was at **point sites** (station elevation = the InfoEx truth band). Hexagon × band and grid
-  cells have their own model band from `locations.json`, so "validated" is redefined once the whole xsnow pipeline
-  exists.
+  cells have their own model band from `locations.json`, so "validated" has to be redefined for them.
 - Weak layers: InfoEx layer names (burial date) against the model's **datetags** per region × band.
 - Avalanche observations with aspect × elevation flags against the slope-resolved problems.
 - Avalanche Canada forecasts as a second, public reference.

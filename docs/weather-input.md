@@ -1,6 +1,6 @@
 # III. Weather Input
 
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 Every configuration is driven by the same weather: HRDPS, downloaded once, corrected once to the elevation of each
 2.5 km cell, and then assembled into SMET files per model point. The station configuration adds observations from
@@ -62,7 +62,8 @@ See [§7](#7-weather-stations).
 
 ## 2. Download
 
-`ingest/nwp_fetch.py`, hourly at :20 UTC (systemd timer), 96 h look-back.
+`ingest/nwp_fetch.py`, daily at 09:20 UTC (02:20 MT, systemd timer), 96 h look-back. The daily run fetches its own 06Z
+run and waits for it if needed.
 
 - **Source:** MSC Datamart, dated tree first (`https://dd.weather.gc.ca/{date}/WXO-DD`), then the "today" tree.
   Datamart keeps about 30 days.
@@ -79,8 +80,8 @@ raw/rdps/YYYY/MM/DD/RDPS_YYYYMMDDHH.grib2
 ```
 
 - **Idempotent:** runs whose manifest says complete are skipped. `raw/` moves to Glacier Instant Retrieval after 30 days.
-- **Checks:** `ingest/nwp_check.py` (daily 15:05 UTC) e-mails when a run of the last two days is missing or
-  incomplete; `ingest/nwp_status.py` writes a status page every 30 min.
+- **Checks:** `ingest/nwp_check.py` (after the daily run) e-mails when a run of the last two days is missing or
+  incomplete; `ingest/nwp_status.py` writes a status page at the same time.
 - **Season start:** the archive starts **4 Oct 2026**, so every simulation cold-starts on that day.
 
 ```bash
@@ -220,7 +221,7 @@ See [§7](#7-weather-stations).
 
 ### 7.1 Ingest: `stations_fetch.py`
 
-Hourly at :40 UTC. Every response is stored **unchanged** (gzip) so short provider windows are not lost:
+Every 6 h at 00:40, 06:40, 12:40 and 18:40 UTC (Lambda since 27 Nov 2026). Every response is stored **unchanged** (gzip) so short provider windows are not lost:
 
 ```text
 raw/stations/<provider>/<station>/YYYY/MM/DD/<fetched>Z.<json|xml|html>.gz
@@ -268,6 +269,7 @@ The manifest lists, per station and field, how many hours came from each donor.
 
 `pipeline/geojson_extras.py` runs after atoolchain and adds `weather.*` to every feature of
 `<node>/geojson/<stamp>.<aspect>.json`. Values cover the 24 h ending at the file's time; a failure is logged, not fatal.
+The daily run only updates the map files of the last 48 h and the forecast.
 
 | Key | Unit | From |
 |---|---|---|
@@ -287,9 +289,9 @@ The manifest lists, per station and field, how many hours came from each donor.
 
 | Script | Runs | Reads | Writes |
 |---|---|---|---|
-| `ingest/nwp_fetch.py` | hourly | Datamart | `raw/<model>/…` |
+| `ingest/nwp_fetch.py` | daily | Datamart | `raw/<model>/…` |
 | `ingest/nwp_check.py` | daily | `raw/` manifests | alert e-mail |
-| `ingest/stations_fetch.py` | hourly | provider pages | `raw/stations/…`, `stations/status.json` |
+| `ingest/stations_fetch.py` | every 6 h (Lambda) | provider pages | `raw/stations/…`, `stations/status.json` |
 | `pipeline/hrdps_correct.py` | daily (`--pending`) | `raw/hrdps`, cell list | `corrected/hrdps/…_cells.nc`, `_gust.nc` |
 | `pipeline/lapse.py` | library | — | monthly lapse rates, SMET formatting |
 | `pipeline/snlvl_fetch.py` | daily | Datamart WEonG | `corrected/hrdps/…_snlvl.nc` |
