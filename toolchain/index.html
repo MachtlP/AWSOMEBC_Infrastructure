@@ -709,7 +709,7 @@
 
 
 <h1 id="ii-tool-chain-overview">II. Tool Chain Overview<a class="headerlink" href="#ii-tool-chain-overview" title="Permanent link">&para;</a></h1>
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 <p>One HRDPS download feeds three model configurations. Every configuration runs SNOWPACK through AWSOME's
 <code>atoolchain</code>, gets the same post-processing, and ends up on the dashboard. Observations and forecaster assessments
@@ -717,9 +717,9 @@ come in on a separate path and are used to check the model, not to drive it.</p>
 <h2 id="1-flow-chart">1. Flow chart<a class="headerlink" href="#1-flow-chart" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
   subgraph IN["1 · Weather input"]
-    DM["MSC Datamart&lt;br/&gt;HRDPS 2.5 km · RDPS 10 km"] --&gt;|nwp_fetch.py&lt;br/&gt;hourly| RAW[("raw/hrdps · raw/hrdps_precip · raw/rdps&lt;br/&gt;clipped GRIB2 + manifest")]
+    DM["MSC Datamart&lt;br/&gt;HRDPS 2.5 km · RDPS 10 km"] --&gt;|nwp_fetch.py&lt;br/&gt;daily| RAW[("raw/hrdps · raw/hrdps_precip · raw/rdps&lt;br/&gt;clipped GRIB2 + manifest")]
     RAW --&gt;|hrdps_correct.py| COR[("corrected/hrdps&lt;br/&gt;1664 cells, lapse-rate corrected&lt;br/&gt;+ gust · + MSC snow level")]
-    ST["Station feeds&lt;br/&gt;Avalanche Canada · Whistler Blackcomb · Wiegele"] --&gt;|stations_fetch.py&lt;br/&gt;hourly :40| RST[("raw/stations&lt;br/&gt;responses unchanged")]
+    ST["Station feeds&lt;br/&gt;Avalanche Canada · Whistler Blackcomb · Wiegele"] --&gt;|stations_fetch.py&lt;br/&gt;every 6 h| RST[("raw/stations&lt;br/&gt;responses unchanged")]
   end
 
   subgraph SM["2 · SMET assembly"]
@@ -741,15 +741,17 @@ come in on a separate path and are used to check the model, not to drive it.</p>
 
   subgraph PP["4 · snowpackbc post-processing"]
     SIM --&gt; EXT["geojson_extras.py&lt;br/&gt;weather filters"]
-    XS -.-&gt;|planned| AVA["AvAPro v3&lt;br/&gt;avalanche problems"]
-    AVA -.-&gt; EXT
-    EXT --&gt; DC["dcfg_semi.py&lt;br/&gt;dashboard config"]
+    XS --&gt; AVA["avapro_step.py · AvAPro v3&lt;br/&gt;avalanche problems"]
+    EXT --&gt; AVA
+    AVA --&gt; DC["dcfg_semi.py&lt;br/&gt;dashboard config"]
   end
 
   subgraph PUB["5 · Publish"]
     DC --&gt;|site_publish.py| S3[("Site bucket&lt;br/&gt;main · area sites · dev")]
     S3 --&gt; CF["CloudFront&lt;br/&gt;snowpackbc.com"]
-    API["Worker: AWSOME API + nivix&lt;br/&gt;/api · /nivix"] --&gt; CF
+    SIM --&gt;|serve/pack.py| API["Lambda: AWSOME API + nivix&lt;br/&gt;/api · /nivix/xs"]
+    XS --&gt; API
+    API --&gt; CF
   end
 
   subgraph VAL["6 · Observations &amp; assessments (offline)"]
@@ -758,8 +760,8 @@ come in on a separate path and are used to check the model, not to drive it.</p>
   end
   AVA -.-&gt; V
   XS -.-&gt; V</code></pre>
-<p class="fig-caption"><strong>Figure 1.</strong> The snowpackbc tool chain. Solid lines run every day; dashed lines are planned or offline
-(AvAPro v3 is in development, validation runs on the analysis machine).</p>
+<p class="fig-caption"><strong>Figure 1.</strong> The snowpackbc tool chain. Solid lines run every day; dashed lines are offline
+(validation runs on the analysis machine).</p>
 
 <h2 id="2-steps-in-one-table">2. Steps in one table<a class="headerlink" href="#2-steps-in-one-table" title="Permanent link">&para;</a></h2>
 <table>
@@ -825,8 +827,8 @@ come in on a separate path and are used to check the model, not to drive it.</p>
 <tr>
 <td>7</td>
 <td>Avalanche problems</td>
-<td><code>avapro_xs</code> (v3, in development)</td>
-<td><code>xsnowpack.zarr</code> → <code>snowpack.avalanche_problem</code></td>
+<td><code>pipeline/avapro_step.py</code>, <code>avapro/</code> (AvAPro v3), <code>pipeline/problem_series.py</code></td>
+<td><code>xsnowpack.zarr</code> → <code>&lt;node&gt;/avapro/</code>, <code>snowpack.avalanche_problem*</code> in the geojson, <code>problem_series.json</code></td>
 <td><a href="../avapro/">AvAPro</a></td>
 </tr>
 <tr>
@@ -847,14 +849,21 @@ come in on a separate path and are used to check the model, not to drive it.</p>
 <td>10</td>
 <td>Warm + state</td>
 <td><code>daily_hex.py</code> steps <code>warm</code>, <code>state</code></td>
-<td>pre-load API caches; <code>.sno</code> state and run reports → <code>state/&lt;node&gt;/&lt;day&gt;/</code></td>
+<td>test requests to the worker's API and nivix; <code>.sno</code> state and run reports → <code>state/&lt;node&gt;/&lt;day&gt;/</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Serve</td>
+<td><code>serve/pack.py --publish</code></td>
+<td>stores of all nodes → zips in the ops bucket, then the Lambdas switch to them</td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
 <p>The daily orchestrator is <code>pipeline/daily_hex.py</code>: it runs steps 1–10 for the <strong>semi-distributed</strong> part, then the
 <strong>fully gridded</strong> part, then the <strong>stations</strong> part. Each part has its own success stamp, so a retry repeats only the
-part that failed, and a problem in the grid never holds back the hexagons.</p>
+part that failed, and a problem in the grid never holds back the hexagons. Step 11 runs once, after all three parts.</p>
 <h2 id="3-three-configurations">3. Three configurations<a class="headerlink" href="#3-three-configurations" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -921,22 +930,27 @@ part that failed, and a problem in the grid never holds back the hexagons.</p>
 <pre class="mermaid"><code>flowchart LR
   subgraph AWS["AWS us-east-2"]
     W["Worker EC2 (t3.large)&lt;br/&gt;SSM only, no SSH&lt;br/&gt;systemd timers"]
-    C["Docker container 'awsome'&lt;br/&gt;AWSOME install, SNOWPACK, xsnow,&lt;br/&gt;atoolchain, API, nivix"]
+    C["Docker container 'awsome'&lt;br/&gt;AWSOME install, SNOWPACK, xsnow,&lt;br/&gt;atoolchain, AvAPro"]
     W --- C
+    L["Lambda&lt;br/&gt;nivix profiles · dashboard API ·&lt;br/&gt;station poll"]
+    EB["EventBridge Scheduler"]
+    EB --&gt;|02:00 Pacific: start| W
+    EB --&gt;|every 6 h| L
     OB[("Ops bucket&lt;br/&gt;code · raw · corrected · logs · state · backup")]
     SB[("Site bucket&lt;br/&gt;www/main · www/dev · area sites")]
     SNS["SNS&lt;br/&gt;alert e-mails"]
     W &lt;--&gt; OB
+    L &lt;--&gt; OB
     W --&gt; SB
     W --&gt; SNS
   end
   SB --&gt; CF["CloudFront&lt;br/&gt;(one distribution per site)"]
-  W --&gt;|/api · /nivix| CF
+  L --&gt;|/api · /nivix/xs| CF
   CF --&gt; U["Browser"]
   MAC["Mac: infra/deploy.sh&lt;br/&gt;code · status · exec"] --&gt; OB
   MAC --&gt; W</code></pre>
-<p class="fig-caption"><strong>Figure 2.</strong> Where things run. The worker pulls its code from the ops bucket before every run; the
-Mac only uploads code and starts commands.</p>
+<p class="fig-caption"><strong>Figure 2.</strong> Where things run. The worker runs only for the daily run: it is started at 02:00 Pacific,
+pulls its code from the ops bucket and stops itself when the day is done. The Mac only uploads code and starts commands.</p>
 
 <table>
 <thead>
@@ -960,21 +974,26 @@ Mac only uploads code and starts commands.</p>
 </tr>
 <tr>
 <td><code>infra/deploy.sh</code></td>
-<td>Run on the Mac: <code>check</code>, <code>up</code>, <code>code</code>, <code>update</code>, <code>status</code>, <code>exec "&lt;cmd&gt;"</code>, <code>backfill</code></td>
+<td>Run on the Mac: <code>check</code>, <code>up</code>, <code>code</code>, <code>update</code>, <code>status</code>, <code>start [HOURS]</code>, <code>stop</code>, <code>exec "&lt;cmd&gt;"</code>, <code>backfill</code></td>
+</tr>
+<tr>
+<td><code>infra/serve_stack.yaml</code>, <code>infra/serve.sh</code>, <code>serve/</code></td>
+<td>Lambdas for profiles, dashboard API and station poll, their schedules and alarms; container image and data packing</td>
 </tr>
 <tr>
 <td><code>infra/cloudfront_dev.sh</code>, <code>infra/area_site.sh</code></td>
-<td>CloudFront: worker origin for <code>/api/*</code> and <code>/nivix/*</code>; area sites (e.g. <code>banff</code>, <code>mwhs</code>)</td>
+<td>CloudFront distributions of dev and the area sites (<code>banff</code>, <code>mwhs</code>, <code>whistler</code>)</td>
 </tr>
 <tr>
 <td><code>frontend/build.sh</code> + <code>frontend/*.patch</code></td>
-<td>Dashboard frontend (AWSOME's <code>albina-admin-gui</code>) with the snowpackbc patches: semi-distributed display, aspect &amp; elevation rose, weather filters, panel help</td>
+<td>Dashboard frontend (AWSOME's <code>albina-admin-gui</code>) with the snowpackbc patches: semi-distributed display, aspect &amp; elevation rose, weather filters, panel help, avalanche problem wedges and timeline</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Static vs dynamic.</strong> The map files (<code>&lt;node&gt;/geojson/*.json</code>, <code>dcfg/*.json</code>, region outlines) are static on S3. The
 time-series chart (<code>/api/timeseries</code>, AWSOME's dashboard API) and the profile viewer (<code>/nivix/xs*</code>, nivix xserver)
-need Python services reading the zarr stores, so CloudFront sends those paths to the worker.</p>
+need Python services reading the zarr stores. Since 27 Nov 2026 they run on Lambda, on a packed copy of the stores that
+the daily run writes last. The worker serves nothing to the web. After a quiet spell the first request takes about 14 s.</p>
 <h2 id="5-schedule">5. Schedule<a class="headerlink" href="#5-schedule" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -986,35 +1005,40 @@ need Python services reading the zarr stores, so CloudFront sends those paths to
 </thead>
 <tbody>
 <tr>
+<td>Worker start</td>
+<td>02:00 America/Vancouver</td>
+<td>EventBridge starts the worker</td>
+</tr>
+<tr>
 <td>NWP fetch</td>
-<td>hourly at :20 UTC</td>
+<td>daily 09:20 UTC (02:20 MT)</td>
 <td>archive every complete HRDPS / RDPS run not yet in <code>raw/</code> (96 h look-back)</td>
 </tr>
 <tr>
-<td>Archive status</td>
-<td>every 30 min</td>
-<td>status page of the raw archive and the station feeds</td>
-</tr>
-<tr>
-<td>Station fetch</td>
-<td>hourly at :40 UTC</td>
+<td>Station fetch (Lambda)</td>
+<td>00:40, 06:40, 12:40, 18:40 UTC</td>
 <td>store every station response unchanged</td>
-</tr>
-<tr>
-<td>NWP check</td>
-<td>daily 15:05 UTC</td>
-<td>e-mail if any run of the last 2 days is missing or incomplete</td>
 </tr>
 <tr>
 <td><strong>Daily run</strong></td>
 <td><strong>03:00 America/Vancouver</strong>, retry 05:00</td>
-<td><code>daily_hex.py</code>: hex → grid → stations, publish main + area sites</td>
+<td><code>daily_hex.py</code>: hex → grid → stations, publish main + area sites + dev, then serve</td>
+</tr>
+<tr>
+<td>Day end</td>
+<td>after the daily run</td>
+<td>status page of the raw archive and stations; e-mail if a run of the last 2 days is missing or incomplete; stop the worker</td>
+</tr>
+<tr>
+<td>Safety stop</td>
+<td>7 h after boot</td>
+<td>stops the worker in any case, e-mail if the day is not done</td>
 </tr>
 </tbody>
 </table>
 <p>At 03:00 Pacific the newest complete HRDPS run is <strong>06Z</strong>. The day's run uses it as the forecast (06Z + 48 h) and
-the nowcast up to 06Z (<code>atoolchain --date-opera &lt;day&gt;T06:00</code>). The service runs with low CPU priority (<code>Nice 10</code>), the
-web services with high priority, and has a 5 h timeout. Any failed step exits 1 and sends an alert e-mail; the site
+the nowcast up to 06Z (<code>atoolchain --date-opera &lt;day&gt;T06:00</code>). The service has an 8 h
+timeout. Any failed step exits 1 and sends an alert e-mail; the site
 keeps yesterday's data until a run succeeds.</p>
 <h2 id="6-software-versions">6. Software versions<a class="headerlink" href="#6-software-versions" title="Permanent link">&para;</a></h2>
 <p>AWSOME is installed from its GitLab group at pinned commits (recorded in <code>versions.json</code> on the worker and in the
@@ -1066,7 +1090,15 @@ ops bucket). Checked in the container on 25 Nov 2026:</p>
 </tr>
 <tr>
 <td><code>pipeline/</code></td>
-<td>correction, SMET generators, <code>daily_hex.py</code>, <code>geojson_extras.py</code>, <code>dcfg_semi.py</code>, <code>site_build.py</code>, <code>site_publish.py</code></td>
+<td>correction, SMET generators, <code>daily_hex.py</code>, <code>geojson_extras.py</code>, <code>avapro_step.py</code>, <code>problem_series.py</code>, <code>dcfg_semi.py</code>, <code>site_build.py</code>, <code>site_publish.py</code></td>
+</tr>
+<tr>
+<td><code>avapro/</code></td>
+<td>snapshot of the AvAPro v3 code and its node configs</td>
+</tr>
+<tr>
+<td><code>serve/</code></td>
+<td>Lambda image (nivix, dashboard API) and data packing</td>
 </tr>
 <tr>
 <td><code>configs/</code></td>
@@ -1106,7 +1138,7 @@ ops bucket). Checked in the container on 25 Nov 2026:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 25, 2026 21:41:27 UTC">November 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 01:25:34 UTC">December 23, 2026</span>
   </span>
 
     

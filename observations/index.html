@@ -513,6 +513,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="2. The infoex package">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-infoex-page-local-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 InfoEx page (local only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -669,6 +686,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="2. The infoex package">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-infoex-page-local-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 InfoEx page (local only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -797,7 +831,7 @@
 
 
 <h1 id="vii-observations-assessments">VII. Observations &amp; Assessments<a class="headerlink" href="#vii-observations-assessments" title="Permanent link">&para;</a></h1>
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 <p>The model chain runs on weather input only. Field observations and forecaster assessments come in on a separate,
 offline path: they are the reference the simulations and AvAPro are checked against. Two sources are used:</p>
@@ -891,6 +925,10 @@ types and the processing only; no InfoEx content is published here or on the das
 <td>danger levels, problems overview, InfoEx vs Avalanche Canada</td>
 </tr>
 <tr>
+<td><code>dashboard.py</code></td>
+<td>validation tables → JSON for the local InfoEx page (§2.1)</td>
+</tr>
+<tr>
 <td><code>cli.py</code></td>
 <td><code>infoex</code> command</td>
 </tr>
@@ -900,6 +938,8 @@ types and the processing only; no InfoEx content is published here or on the das
 infoex<span class="w"> </span>operations<span class="w"> </span>Whistler<span class="w">                         </span><span class="c1"># search the operation catalog</span>
 infoex<span class="w"> </span>download<span class="w"> </span>--ops<span class="w"> </span>all<span class="w"> </span>--seasons<span class="w"> </span><span class="m">2024</span>/25<span class="w"> </span><span class="m">2025</span>/26
 infoex<span class="w"> </span>layers<span class="w"> </span>--ops<span class="w"> </span>banff_n<span class="w"> </span>--layers<span class="w"> </span>OpArea<span class="w"> </span>Zones<span class="w">  </span><span class="c1"># GeoJSON</span>
+infoex<span class="w"> </span>routes<span class="w"> </span>--ops<span class="w"> </span>blackcomb<span class="w"> </span>banff_n<span class="w">              </span><span class="c1"># control-route geometry of avalanche records</span>
+infoex<span class="w"> </span>dashboard<span class="w"> </span>--ops<span class="w"> </span>all<span class="w"> </span>--season<span class="w"> </span><span class="m">2025</span>/26<span class="w">        </span><span class="c1"># validation tables -&gt; dashboard/data/</span>
 infoex<span class="w"> </span>available<span class="w">                                   </span><span class="c1"># operation x season on disk</span>
 </code></pre></div>
 <table>
@@ -917,9 +957,9 @@ infoex<span class="w"> </span>available<span class="w">                         
 <td>Banff</td>
 </tr>
 <tr>
-<td>Whistler Blackcomb</td>
+<td>Blackcomb</td>
 <td><code>blackcomb</code></td>
-<td>Whistler</td>
+<td>Whistler (part of it)</td>
 </tr>
 <tr>
 <td>Glacier National Park (north)</td>
@@ -933,7 +973,35 @@ infoex<span class="w"> </span>available<span class="w">                         
 </tr>
 </tbody>
 </table>
-<p>Seasons run 1 Nov – 30 May. Data from 2021/22 to 2025/26 is on disk.</p>
+<p>Whistler Mountain (<code>whistler_mtn</code>) and Whistler Heliskiing (<code>whistler_heli</code>) are separate InfoEx operations. They are
+registered in the package but not downloaded yet, so the Whistler truth covers Blackcomb only.</p>
+<p>Seasons run 1 Nov – 30 May. On disk:</p>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Seasons</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hazard assessments, avalanche problems</td>
+<td>2021/22 – 2025/26</td>
+</tr>
+<tr>
+<td>WP2 validation tables (§4.1), all four operations</td>
+<td>2025/26</td>
+</tr>
+<tr>
+<td>Avalanche Canada forecasts</td>
+<td>2025/26</td>
+</tr>
+</tbody>
+</table>
+<h3 id="21-infoex-page-local-only">2.1 InfoEx page (local only)<a class="headerlink" href="#21-infoex-page-local-only" title="Permanent link">&para;</a></h3>
+<p><code>dashboard/</code> is a static map page (MapLibre + d3) with danger levels, problems, weak layers and avalanche activity per
+operation, on the same basemap as the AWSOME dashboard. It runs on the analysis machine only and is not published,
+because it shows InfoEx data.</p>
 <h2 id="3-what-we-use-from-infoex">3. What we use from InfoEx<a class="headerlink" href="#3-what-we-use-from-infoex" title="Permanent link">&para;</a></h2>
 <h3 id="31-hazard-assessments">3.1 Hazard assessments<a class="headerlink" href="#31-hazard-assessments" title="Permanent link">&para;</a></h3>
 <p>One row per assessment, <code>character</code> = <strong>nowcast</strong> or <strong>forecast</strong>, with per band (<code>alp_</code>, <code>tl_</code>, <code>btl_</code>): danger
@@ -1059,8 +1127,16 @@ sensitivity).</p>
 <td>record × band</td>
 </tr>
 <tr>
-<td><code>aai_daily</code>, <code>obs_effort</code></td>
-<td>avalanche activity index, observation effort</td>
+<td><code>aai_daily</code></td>
+<td>date × band × trigger class: avalanche activity index (AAI), number, largest size. Records without a band are kept as band <code>unknown</code></td>
+</tr>
+<tr>
+<td><code>aai_op_daily</code></td>
+<td>date: AAI summed over all bands, avalanche-day flags</td>
+</tr>
+<tr>
+<td><code>obs_effort</code></td>
+<td>date: observation effort. A zero on a day that is not covered means unknown, not "no avalanches"</td>
 </tr>
 </tbody>
 </table>
@@ -1104,10 +1180,11 @@ sensitivity).</p>
 <li>Scores: day-exact and timing-tolerant contingency scores on the InfoEx-aligned window.</li>
 </ul>
 <h3 id="43-for-the-xsnow-chain-next">4.3 For the xsnow chain (next)<a class="headerlink" href="#43-for-the-xsnow-chain-next" title="Permanent link">&para;</a></h3>
+<p>AvAPro v3 runs every day on all 12 nodes since December 2026 (<a href="../avapro/">AvAPro</a>), so the model side exists. The
+comparison with InfoEx is still to do, and until then its output is labelled experimental. To settle:</p>
 <ul>
 <li>The v2 validation was at <strong>point sites</strong> (station elevation = the InfoEx truth band). Hexagon × band and grid
-  cells have their own model band from <code>locations.json</code>, so "validated" is redefined once the whole xsnow pipeline
-  exists.</li>
+  cells have their own model band from <code>locations.json</code>, so "validated" has to be redefined for them.</li>
 <li>Weak layers: InfoEx layer names (burial date) against the model's <strong>datetags</strong> per region × band.</li>
 <li>Avalanche observations with aspect × elevation flags against the slope-resolved problems.</li>
 <li>Avalanche Canada forecasts as a second, public reference.</li>
@@ -1132,7 +1209,7 @@ sensitivity).</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 25, 2026 20:08:27 UTC">November 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 01:25:34 UTC">December 23, 2026</span>
   </span>
 
     

@@ -553,10 +553,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#23-status-25-nov-2026" class="md-nav__link">
+  <a href="#23-status-22-dec-2026" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2.3 Status (25 Nov 2026)
+        2.3 Status (22 Dec 2026)
       
     </span>
   </a>
@@ -575,10 +575,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#25-output-planned" class="md-nav__link">
+  <a href="#25-output" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2.5 Output (planned)
+        2.5 Output
       
     </span>
   </a>
@@ -747,10 +747,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#23-status-25-nov-2026" class="md-nav__link">
+  <a href="#23-status-22-dec-2026" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2.3 Status (25 Nov 2026)
+        2.3 Status (22 Dec 2026)
       
     </span>
   </a>
@@ -769,10 +769,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#25-output-planned" class="md-nav__link">
+  <a href="#25-output" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2.5 Output (planned)
+        2.5 Output
       
     </span>
   </a>
@@ -821,7 +821,7 @@
 
 
 <h1 id="vi-avapro">VI. AvAPro<a class="headerlink" href="#vi-avapro" title="Permanent link">&para;</a></h1>
-<p class="updated">Last updated: 25 Nov 2026</p>
+<p class="updated">Last updated: 22 Dec 2026</p>
 
 <p><strong>AvAPro</strong> (Avalanche Problem) derives avalanche problems (storm slab, wind slab, persistent, deep persistent,
 wet) from simulated snow profiles. It started as Ben Reuter's Matlab code for avalanche-problem climatologies, was
@@ -854,7 +854,7 @@ snowpackbc chain.</p>
 <td>v3</td>
 <td><code>avapro_xs/</code>, branch <code>avapro-v3</code></td>
 <td><code>xsnowpack.zarr</code> of any AWSOME node (hex, grid, station; 5 or 9 slopes; any Δt)</td>
-<td>in development</td>
+<td>runs daily on all 12 nodes since Dec 2026; experimental, not validated</td>
 </tr>
 </tbody>
 </table>
@@ -1020,11 +1020,21 @@ sets from the <code>.ini</code>. Output: problems per location, slope and step, 
 <tr>
 <td>D Publish</td>
 <td><code>publish.py</code>, <code>manifest.py</code></td>
-<td>AM/PM, aspect sectors, region × band, zarr + parquet + dashboard key</td>
+<td>AM/PM, zarr + parquet + manifest (the output contract)</td>
+</tr>
+<tr>
+<td>Resume</td>
+<td><code>checkpoint.py</code>, <code>resume.py</code></td>
+<td>continue from yesterday's checkpoint, fall back to the full season</td>
+</tr>
+<tr>
+<td>Dashboard</td>
+<td><code>integrations/snowpackbc_dashboard</code></td>
+<td>reads only the output contract, writes the dashboard keys</td>
 </tr>
 </tbody>
 </table>
-<h3 id="23-status-25-nov-2026">2.3 Status (25 Nov 2026)<a class="headerlink" href="#23-status-25-nov-2026" title="Permanent link">&para;</a></h3>
+<h3 id="23-status-22-dec-2026">2.3 Status (22 Dec 2026)<a class="headerlink" href="#23-status-22-dec-2026" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -1046,15 +1056,23 @@ sets from the <code>.ini</code>. Output: problems per location, slope and step, 
 <td>done</td>
 </tr>
 <tr>
-<td>Stage C (assignment)</td>
-<td>next</td>
+<td>Stage C (assignment, early PAP → NAP, approach profile)</td>
+<td>done</td>
 </tr>
 <tr>
 <td>Bridge test SC7a (v3 <code>v2_compat</code> reproduces v2 AM/PM flags)</td>
-<td>to do</td>
+<td>done: matches v2 on the 4 station sites with float64 <code>.pro</code> heights, differs with the float32 heights of the stores (ties). Deep persistent slab had no events, so it is not tested. A parity check, not a validation</td>
 </tr>
 <tr>
-<td>Stage D (publish), daily pipeline step</td>
+<td>Stage D (publish), daily pipeline step, resume</td>
+<td>done; grid nodes included</td>
+</tr>
+<tr>
+<td>Natural / trigger rules</td>
+<td>open: storm slab is almost always natural (open NAP limits), wind slab and wet snow have no natural rule</td>
+</tr>
+<tr>
+<td>Validation against InfoEx on the xsnow chain</td>
 <td>to do</td>
 </tr>
 </tbody>
@@ -1086,7 +1104,7 @@ config_files/v3/nodes/&lt;op&gt;_&lt;hex|grid|stn&gt;.ini   [node] store, band_s
 </tbody>
 </table>
 <p><code>[behaviour]</code> switches cover every known v2 issue; the preset <code>v2_compat</code> reproduces v2, <code>v3_default</code> is the
-corrected behaviour. The base config runs <code>preset = v2_compat</code> until bridge test SC7a passes. Examples:</p>
+corrected behaviour. The daily run uses <code>v3_default</code>. Examples:</p>
 <table>
 <thead>
 <tr>
@@ -1116,10 +1134,20 @@ corrected behaviour. The base config runs <code>preset = v2_compat</code> until 
 <td><code>double</code> (cos² on 38°)</td>
 <td><code>single</code></td>
 </tr>
+<tr>
+<td><code>rta_source</code></td>
+<td><code>ssi</code> (v2 read SSI as RTA; threshold 0.7)</td>
+<td><code>rta</code> (threshold 0.8)</td>
+</tr>
+<tr>
+<td><code>near_member_rule</code></td>
+<td><code>v2_skip</code> (within 0.3 m)</td>
+<td><code>move_to_weaker</code> (same layer within 2 cm; one storm slab member per storm)</td>
+</tr>
 </tbody>
 </table>
 <p>Time zones come from the pinned <code>tzdata</code> package (IANA 2026f), never from the system, so laptop and worker agree.</p>
-<h3 id="25-output-planned">2.5 Output (planned)<a class="headerlink" href="#25-output-planned" title="Permanent link">&para;</a></h3>
+<h3 id="25-output">2.5 Output<a class="headerlink" href="#25-output" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -1138,17 +1166,29 @@ corrected behaviour. The base config runs <code>preset = v2_compat</code> until 
 </tr>
 <tr>
 <td><code>manifest.json</code></td>
-<td>config hashes, tzdata, <code>date_opera</code>, store path</td>
+<td>config hashes, tzdata, <code>date_opera</code>, store path, resume or full run and why; written last</td>
 </tr>
 <tr>
-<td>dashboard key</td>
-<td><code>snowpack.avalanche_problem</code> in every feature of <code>&lt;node&gt;/geojson/&lt;stamp&gt;.&lt;aspect&gt;.json</code>: <code>storm_slab</code>, <code>wind_slab</code>, <code>wet_snow</code>, <code>persistent</code>, <code>deep_persistent</code></td>
+<td><code>state/</code></td>
+<td>checkpoints for the next day's resume (newest 3)</td>
+</tr>
+<tr>
+<td>dashboard keys</td>
+<td>in every feature of <code>&lt;node&gt;/geojson/&lt;stamp&gt;.&lt;aspect&gt;.json</code>: <code>snowpack.avalanche_problem</code> (main problem: <code>storm_slab</code>, <code>wind_slab</code>, <code>wet_snow</code>, <code>persistent</code>, <code>deep_persistent</code>), <code>avalanche_problems</code> (all, main first), <code>avalanche_problem_level</code> (<code>natural</code> / <code>trigger</code>, main problem only), <code>avalanche_problem_status</code></td>
+</tr>
+<tr>
+<td><code>problem_series.json</code></td>
+<td>timeline per location and aspect: problems and weak layers with depth, last 7 days + forecast (<code>pipeline/problem_series.py</code>)</td>
 </tr>
 </tbody>
 </table>
-<p>The dashboard already has the <strong>Avalanche Problem</strong> filter as a placeholder (<code>dcfg_semi.add_problem_filter</code>). The
-daily step will run after <code>geojson_extras.py</code> and before <code>dcfg_semi.py</code>, inside the AWSOME Python, recomputing the
-full season every day.</p>
+<p>The daily step <code>pipeline/avapro_step.py</code> runs after <code>geojson_extras.py</code> and before <code>dcfg_semi.py</code>, inside the AWSOME
+Python, two nodes at a time. It resumes from yesterday's checkpoint and recomputes the last 24 h and the forecast; if
+that is not possible (no checkpoint, new code, store changed), it computes the full season and records why in the
+manifest. The four grid nodes took 21 min in the test of 22 Dec 2026 (56 min before). A failed node never stops the daily
+run: its points then show no problem.</p>
+<p>On <a href="https://snowpackbc.com">snowpackbc.com</a> the <strong>Avalanche Problem</strong> panel shows natural and artificial bars, wedges on
+the map and the timeline. The area sites still have the older panel with one bar per problem.</p>
 <div class="admonition warning">
 <p class="admonition-title">Experimental</p>
 <p>Until the validation phase on the xsnow chain, every v3 output is labelled experimental. The v2 validation
@@ -1179,7 +1219,7 @@ Method changes against v2 are listed in <code>docs/v3/METHOD_CHANGES.md</code>.<
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 25, 2026 20:08:27 UTC">November 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 01:25:34 UTC">December 23, 2026</span>
   </span>
 
     
